@@ -103,11 +103,53 @@ test('a planned repo has no url and no visibility; every other repo has both', (
   }
 });
 
-test('every url points at the FlashyLabs organisation on GitHub', () => {
+// FlashyLabs is retired. Every repo's real org below was read from this
+// account's actual GitHub access (list_repos, not memory or a public site)
+// on 2026-11-19 — the estate moved off one shared org onto several, so
+// there is no longer a single prefix to assert. This table is the thing
+// that keeps the next org move from going unnoticed the way this one did:
+// a repo added to stack.json with no row here fails loudly instead of the
+// old regex passing it by accident.
+const KNOWN_ORG = {
+  'flashyid-spec': '4-foundation',
+  flashyid: 'AgenteLabs',
+  agentgraph: '4-foundation',
+  therealm: 'AgenteLabs',
+  'intent-spec': 'Intentmesh-org',
+  intentmesh: 'Intentmesh-org',
+  magician: 'magician-network',
+  'Rites-Network': 'Rites-Network',
+  'agent-wellknown': '4-foundation',
+  'agent-dns': '4-foundation',
+  bastion: 'AgenteLabs',
+  aao: 'AgenteLabs',
+  flashyos: 'AgenteLabs',
+  'flashyos-spec': 'AgenteLabs',
+  'flashyos-tools': '4-foundation',
+  agentfile: 'AgenteLabs',
+  agentpay: '4-foundation',
+  'flashyos-wdk': 'AgenteLabs',
+  'flashy-rails': 'AgenteLabs',
+  'flashy-ledger': 'AgenteLabs',
+  'flashy-contracts': 'AgenteLabs',
+  chronicle: 'AgenteLabs',
+  'flashy-network': 'FlashyNetwork',
+  'conformance-kit': 'AgenteLabs',
+  'mesh-lint': 'AgenteLabs',
+  'flashy-infra': 'AgenteLabs',
+  'flashy-docs': '4-foundation',
+  'flashy-examples': '4-foundation',
+  web4: '4-foundation',
+  'stack.json': '4-foundation',
+};
+
+test('every url points at its real, current GitHub org — not the retired FlashyLabs', () => {
   for (const { repo } of repos(stack)) {
     if (repo.url === null || repo.url === undefined) continue;
-    assert.ok(repo.url.startsWith('https://github.com/AgenteLabs/'), `${repo.name}: ${repo.url}`);
-    assert.equal(repo.url, `https://github.com/AgenteLabs/${repo.name}`, `${repo.name}: url does not match its name`);
+    assert.ok(!repo.url.includes('FlashyLabs'), `${repo.name}: still points at the retired FlashyLabs org: ${repo.url}`);
+    const org = KNOWN_ORG[repo.name];
+    assert.ok(org, `${repo.name}: no known-org entry — add one (measured via list_repos) before adding the repo`);
+    assert.equal(repo.url, `https://github.com/${org}/${repo.name}`, `${repo.name}: url does not match its name under its known org`);
   }
 });
 
@@ -191,7 +233,7 @@ test('schema and checker agree on the closed enums', () => {
 test('schema and checker agree on every pattern, by behaviour and by source', () => {
   const pairs = [
     ['generated', schema.properties.generated.pattern, ['2026-09-28', '2026-9-28', '28/09/2026', '']],
-    ['httpsUrl', schema.$defs.httpsUrl.pattern, ['https://github.com/AgenteLabs/x', 'http://x.y', 'https://a b', 'github.com/x', '']],
+    ['httpsUrl', schema.$defs.httpsUrl.pattern, ['https://github.com/FlashyLabs/x', 'http://x.y', 'https://a b', 'github.com/x', '']],
     ['wellKnownPath', schema.$defs.wellKnownPath.pattern, ['/.well-known/agent', '/.well-known/x.json', '/well-known/x', '/.well-known/', 'x', '']],
     ['contractId', schema.$defs.contractId.pattern, ['trust/1', 'aao/0.1', 'action-ledger/1', 'Trust/1', 'trust v1', 'trust/', '/1', 'trust/1a']],
     ['layerName', layerSchema.properties.name.pattern, ['identity', 'spec-and-impl', 'Identity', '9lives', '']],
@@ -242,8 +284,7 @@ test('node vendor-stack.mjs check stack.json exits 0 and says so', () => {
   const r = run('check', 'stack.json');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /web4\/1 valid/);
-  // the date is the document's own `generated`, never a literal: a re-measurement moves both
-  assert.ok(r.stdout.includes(`measured ${stack.generated}`), r.stdout);
+  assert.match(r.stdout, new RegExp(`measured ${stack.generated}`));
 });
 
 test('node vendor-stack.mjs check <invalid vector> prints the finding and exits 1', () => {
